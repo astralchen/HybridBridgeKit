@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>HybridBridgeKit 测试 Fixture</title>
+</head>
+<body>
+  <button id="promise">Promise 调原生</button>
+  <button id="callback">Callback 调原生</button>
+  <button id="batch">并发调用</button>
+  <button id="sensitive">敏感接口示例</button>
+
+  <pre id="log"></pre>
+
+  <script>
+    const log = document.getElementById('log');
+
+    function append(title, value) {
+      log.textContent += title + ': ' + JSON.stringify(value, null, 2) + '\n';
+    }
+
+    window.HybridBridge.on('native.event', function (payload) {
+      append('收到原生事件', payload);
+    });
+
+    window.HybridBridge.register('web.info', function (payload) {
+      return {
+        title: document.title,
+        received: payload
+      };
+    });
+
+    document.getElementById('promise').onclick = async function () {
+      try {
+        const result = await window.HybridBridge.call('device.info', {});
+        append('Promise 成功', result);
+      } catch (error) {
+        append('Promise 失败', error);
+      }
+    };
+
+    document.getElementById('callback').onclick = function () {
+      window.HybridBridge.call('device.info', {}, function (response) {
+        append('Callback 响应', response);
+      });
+    };
+
+    document.getElementById('batch').onclick = async function () {
+      const calls = Array.from({ length: 20 }, function (_, index) {
+        return window.HybridBridge.call('echo', { index: index });
+      });
+      append('并发结果', await Promise.all(calls));
+    };
+
+    document.getElementById('sensitive').onclick = async function () {
+      try {
+        const result = await window.HybridBridge.call('auth.demo', {
+          reason: 'fixture',
+          note: '示例不在网页侧保存真实 token'
+        });
+        append('敏感接口结果', result);
+      } catch (error) {
+        append('敏感接口失败', error);
+      }
+    };
+  </script>
+</body>
+</html>

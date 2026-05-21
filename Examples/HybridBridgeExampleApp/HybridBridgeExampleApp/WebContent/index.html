@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>HybridBridgeKit 示例 App</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #1f2933;
+      background: #f7f9fb;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 24px;
+    }
+
+    button {
+      display: block;
+      width: 100%;
+      margin: 10px 0;
+      padding: 12px;
+      border: 0;
+      border-radius: 8px;
+      color: white;
+      background: #1769e0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    pre {
+      min-height: 240px;
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #111827;
+      color: #d1fae5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <h1>HybridBridgeKit 示例 App</h1>
+  <button id="promise">Promise 调原生 device.info</button>
+  <button id="callback">Callback 调原生 device.info</button>
+  <button id="batch">并发调用 echo</button>
+  <button id="sensitive">敏感接口示例 auth.demo</button>
+  <pre id="log"></pre>
+
+  <script>
+    const log = document.getElementById('log');
+
+    function append(title, value) {
+      log.textContent += title + '\n' + JSON.stringify(value, null, 2) + '\n\n';
+    }
+
+    function bridgeReady() {
+      return window.HybridBridge && typeof window.HybridBridge.call === 'function';
+    }
+
+    window.HybridBridge && window.HybridBridge.on('native.event', function (payload) {
+      append('收到原生事件', payload);
+    });
+
+    window.HybridBridge && window.HybridBridge.register('web.info', function (payload) {
+      append('收到原生 RPC', payload);
+      return {
+        title: document.title,
+        received: payload,
+        time: Date.now()
+      };
+    });
+
+    document.getElementById('promise').onclick = async function () {
+      if (!bridgeReady()) {
+        append('错误', { message: 'HybridBridge 未注入' });
+        return;
+      }
+
+      try {
+        const result = await window.HybridBridge.call('device.info', {});
+        append('Promise 结果', result);
+      } catch (error) {
+        append('Promise 错误', error);
+      }
+    };
+
+    document.getElementById('callback').onclick = function () {
+      if (!bridgeReady()) {
+        append('错误', { message: 'HybridBridge 未注入' });
+        return;
+      }
+
+      window.HybridBridge.call('device.info', {}, function (response) {
+        append('Callback 响应', response);
+      });
+    };
+
+    document.getElementById('batch').onclick = async function () {
+      if (!bridgeReady()) {
+        append('错误', { message: 'HybridBridge 未注入' });
+        return;
+      }
+
+      const calls = Array.from({ length: 8 }, function (_, index) {
+        return window.HybridBridge.call('echo', { index: index, label: 'item-' + index });
+      });
+
+      append('并发结果', await Promise.all(calls));
+    };
+
+    document.getElementById('sensitive').onclick = async function () {
+      if (!bridgeReady()) {
+        append('错误', { message: 'HybridBridge 未注入' });
+        return;
+      }
+
+      try {
+        const result = await window.HybridBridge.call('auth.demo', { reason: 'demo' });
+        append('敏感接口示例', result);
+      } catch (error) {
+        append('敏感接口错误', error);
+      }
+    };
+  </script>
+</body>
+</html>

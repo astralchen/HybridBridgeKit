@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>HybridBridgeKit 示例</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 24px;
+      line-height: 1.5;
+    }
+
+    button {
+      display: block;
+      margin: 12px 0;
+      padding: 10px 14px;
+    }
+
+    pre {
+      background: #f4f4f4;
+      padding: 12px;
+      overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <h1>HybridBridgeKit 示例</h1>
+
+  <button id="promise">Promise 调原生</button>
+  <button id="callback">Callback 调原生</button>
+  <button id="batch">并发批量调用</button>
+  <button id="sensitive">敏感接口示例</button>
+
+  <pre id="log"></pre>
+
+  <script>
+    const log = document.getElementById('log');
+
+    function append(value) {
+      log.textContent += JSON.stringify(value, null, 2) + '\n';
+    }
+
+    window.HybridBridge && window.HybridBridge.on('native.event', function (payload) {
+      append({ event: 'native.event', payload });
+    });
+
+    window.HybridBridge && window.HybridBridge.register('web.info', function (payload) {
+      append({ nativeCall: payload });
+      return {
+        page: document.title,
+        received: payload
+      };
+    });
+
+    document.getElementById('promise').onclick = async function () {
+      try {
+        const result = await window.HybridBridge.call('device.info', {});
+        append({ promise: result });
+      } catch (error) {
+        append({ promiseError: error });
+      }
+    };
+
+    document.getElementById('callback').onclick = function () {
+      window.HybridBridge.call('device.info', {}, function (response) {
+        append({ callback: response });
+      });
+    };
+
+    document.getElementById('batch').onclick = async function () {
+      const calls = Array.from({ length: 10 }, function (_, index) {
+        return window.HybridBridge.call('echo', { index });
+      });
+      append({ batch: await Promise.all(calls) });
+    };
+
+    document.getElementById('sensitive').onclick = async function () {
+      try {
+        const result = await window.HybridBridge.call('auth.demo', { reason: 'demo' });
+        append({ sensitive: result });
+      } catch (error) {
+        append({ sensitiveError: error });
+      }
+    };
+  </script>
+</body>
+</html>
